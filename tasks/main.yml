@@ -1,0 +1,55 @@
+---
+# 1. Définir le bon dossier web selon le système d'exploitation
+- name: Définir le chemin web pour Ubuntu (Debian)
+  ansible.builtin.set_fact:
+    nginx_web_root: /var/www/html
+  when: ansible_os_family == "Debian"
+
+- name: Définir le chemin web pour Rocky Linux (RedHat)
+  ansible.builtin.set_fact:
+    nginx_web_root: /usr/share/nginx/html
+  when: ansible_os_family == "RedHat"
+
+# 2. Mise à jour du cache et installation de NGINX
+- name: Mettre à jour le cache et installer NGINX (Ubuntu)
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+    update_cache: true
+  when: ansible_os_family == "Debian"
+
+- name: Installer NGINX (Rocky Linux)
+  ansible.builtin.dnf:
+    name: nginx
+    state: present
+  when: ansible_os_family == "RedHat"
+
+# 3. Démarrage de NGINX (Adapté pour les conteneurs)
+- name: Démarrer NGINX en ligne de commande (contournement sans systemd)
+  ansible.builtin.shell: pgrep nginx || /usr/sbin/nginx
+  changed_when: false
+
+# 4. Suppression de la page NGINX par défaut
+- name: Supprimer la page par défaut d'Ubuntu (si elle existe)
+  ansible.builtin.file:
+    path: "{{ nginx_web_root }}/index.nginx-debian.html"
+    state: absent
+  when: ansible_os_family == "Debian"
+
+- name: Supprimer la page index.html par défaut
+  ansible.builtin.file:
+    path: "{{ nginx_web_root }}/index.html"
+    state: absent
+
+# 5. Génération du fichier maintenance.html avec le module template
+- name: Injecter les variables Jinja2 dans maintenance.html
+  ansible.builtin.template:
+    src: maintenance.html.j2
+    dest: "{{ nginx_web_root }}/maintenance.html"
+
+# 6. Activation en copiant maintenance.html vers index.html
+- name: Activer la page en copiant maintenance.html vers index.html
+  ansible.builtin.copy:
+    src: "{{ nginx_web_root }}/maintenance.html"
+    dest: "{{ nginx_web_root }}/index.html"
+    remote_src: true
